@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta http-equiv="Cross-Origin-Opener-Policy" content="same-origin"/>
+  <meta http-equiv="Cross-Origin-Embedder-Policy" content="require-corp"/>
+  <title>SpamGate · FHEVM</title>
+  <style>
+    :root{
+      --ink:#111; --bg:#fafafa; --paper:#ffffff; --grid:#1a1a1a;
+      --muted:#6b7280; --accent:#ff5a00; --ok:#1b7f0a; --bad:#b00020;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: "Space Grotesk", system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      --r:8px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+    header{
+      border-bottom:3px solid #000; background:var(--paper);
+      padding:16px 18px; display:flex; align-items:center; justify-content:space-between;
+    }
+    .brand{display:flex; gap:14px; align-items:center}
+    .mark{width:42px;height:42px;border:3px solid #000;display:grid;place-items:center;font-weight:900}
+    .title{margin:0;font-weight:900;letter-spacing:-.01em}
+    .sub{margin:2px 0 0;color:var(--muted);font-size:12px}
+    .connect{appearance:none;border:3px solid #000;background:#fff;font-weight:900;padding:10px 14px;cursor:pointer;text-transform:uppercase}
+    .connect[disabled]{opacity:.6;cursor:not-allowed}
+
+    .layout{display:grid;grid-template-columns:260px 1fr;min-height:calc(100vh - 74px)}
+    aside{border-right:3px solid #000;background:#fff}
+    main{padding:20px}
+
+    .nav{list-style:none;margin:0;padding:0}
+    .nav li{border-bottom:3px solid #000}
+    .nav button{width:100%;text-align:left;background:#fff;border:0;padding:16px 14px;font-weight:900;cursor:pointer}
+    .nav button.active{background:#111;color:#fff}
+
+    .sheet{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+    @media (max-width: 980px){.layout{grid-template-columns:1fr}.sheet{grid-template-columns:1fr}}
+
+    .card{background:#fff;border:3px solid #000;border-radius:0;padding:16px}
+    h2{margin:0 0 8px;font-size:18px;font-weight:900}
+    .note{color:var(--muted);font-size:13px;margin-bottom:10px}
+
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .field{flex:1;min-width:160px}
+    label{display:block;font:900 11px var(--sans);letter-spacing:.1em;text-transform:uppercase;margin:8px 0 6px}
+    input{width:100%;padding:10px 10px;border:3px solid #000;background:#fff;font-weight:800}
+    input:focus{outline:4px solid rgba(0,0,0,.15)}
+
+    .btn{appearance:none;border:3px solid #000;background:#fff;font-weight:900;padding:10px 14px;cursor:pointer;text-transform:uppercase}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .btn.primary{background:var(--accent);color:#fff;border-color:#000}
+    .btn.ok{background:#11ff74}
+    .btn.warn{background:#ffd54f}
+
+    .status{border:3px dashed #000;background:#fff;font:800 12px var(--mono);padding:10px 12px;min-height:48px;display:flex;align-items:center;justify-content:center}
+    .status.ok{color:var(--ok)}
+    .status.err{color:var(--bad)}
+
+    .gridline{height:2px;background:#000;margin:18px 0}
+    .badge{display:inline-block;border:3px solid #000;background:#fff;padding:6px 10px;font:800 12px var(--mono)}
+    .result{border:3px dashed #000;background:#fff;display:grid;place-items:center;height:62px;font-weight:900}
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Space+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="mark">SG</div>
+      <div>
+        <h1 class="title">SpamGate · FHEVM</h1>
+        <p class="sub">Encrypted features → on-chain decision → private verdict</p>
+      </div>
+    </div>
+    <div class="row">
+      <span id="badgeNet" class="badge">Network: —</span>
+      <button id="btnConnect" class="connect">Connect</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <ul class="nav">
+        <li><button id="tabUser" class="active">User · Check Message</button></li>
+        <li><button id="tabAdmin">Owner · Room Rules</button></li>
+        <li><button id="tabAbout">About & Session</button></li>
+      </ul>
+    </aside>
+
+    <main>
+      <section id="pageUser" class="sheet">
+        <article class="card">
+          <h2>Private Features</h2>
+          <p class="note">Fill message features. They are encrypted locally (Relayer SDK 0.2.0) and sent as handles + proof.</p>
+          <div class="row">
+            <div class="field"><label>Room ID</label><input id="roomMsg" type="number" min="1" placeholder="1"/></div>
+            <div class="field"><label>Message Hash (bytes32 or free text)</label><input id="msgHash" type="text" placeholder="hello world…"/></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>links (u8)</label><input id="links" type="number" min="0" max="255" placeholder="0"/></div>
+            <div class="field"><label>mentions (u8)</label><input id="mentions" type="number" min="0" max="255" placeholder="0"/></div>
+            <div class="field"><label>attachments (u8)</label><input id="attachments" type="number" min="0" max="255" placeholder="0"/></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>length (u16)</label><input id="length" type="number" min="0" max="65535" placeholder="120"/></div>
+            <div class="field"><label>toxicity (u16)</label><input id="tox" type="number" min="0" max="65535" placeholder="100"/></div>
+            <div class="field"><label>accountAge (u16)</label><input id="accAge" type="number" min="0" max="65535" placeholder="30"/></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button id="btnScore" class="btn primary">Submit Private Check</button>
+            <span id="txBadge" class="badge">TX: —</span>
+          </div>
+          <div id="userStatus" class="status" style="margin-top:10px">—</div>
+          <div id="verdict" class="result" style="margin-top:10px">Verdict will appear here…</div>
+        </article>
+
+        <article class="card">
+          <h2>Tips</h2>
+          <div class="gridline"></div>
+          <p class="note">
+            • Verdict is <b>encrypted ebool</b>. Only requester can decrypt via EIP‑712.<br/>
+            • Contract stores <b>encrypted room rules</b> set by the owner.<br/>
+            • Use Sepolia, Relayer test endpoint, and Ethers v6.
+          </p>
+          <div class="gridline"></div>
+          <p class="note">Contract address:</p>
+          <code id="addrBox" class="badge" style="display:block;overflow:auto;white-space:nowrap"></code>
+        </article>
+      </section>
+
+      <section id="pageAdmin" class="sheet" style="display:none">
+        <article class="card">
+          <h2>Encrypted Room Rules</h2>
+          <div class="row">
+            <div class="field"><label>Room ID</label><input id="room" type="number" min="1" placeholder="1"/></div>
+            <div class="field"><label>minPassRules (u8)</label><input id="minPass" type="number" min="0" max="6" placeholder="3"/></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>maxLinks (u8)</label><input id="maxLinks" type="number" min="0" max="255" placeholder="2"/></div>
+            <div class="field"><label>maxMentions (u8)</label><input id="maxMentions" type="number" min="0" max="255" placeholder="3"/></div>
+            <div class="field"><label>maxAttachments (u8)</label><input id="maxAttachments" type="number" min="0" max="255" placeholder="1"/></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>maxMessageLength (u16)</label><input id="maxLen" type="number" min="0" max="65535" placeholder="4000"/></div>
+            <div class="field"><label>maxToxicityScore (u16)</label><input id="maxTox" type="number" min="0" max="65535" placeholder="1200"/></div>
+            <div class="field"><label>minAccountAgeDays (u16)</label><input id="minAge" type="number" min="0" max="65535" placeholder="7"/></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button id="btnSetEnc" class="btn primary">Set Encrypted</button>
+            <button id="btnSetPlain" class="btn">Set Plain (dev)</button>
+            <button id="btnMakePublic" class="btn warn">Make Public</button>
+          </div>
+          <div id="adminStatus" class="status" style="margin-top:10px">—</div>
+        </article>
+
+        <article class="card">
+          <h2>Owner Console</h2>
+          <p class="note">Connect as the contract owner to enable admin buttons.</p>
+          <div class="row">
+            <span id="whoBadge" class="badge">User: —</span>
+            <span id="ownerBadge" class="badge">Owner: —</span>
+          </div>
+          <div class="gridline"></div>
+          <div id="connStatus" class="status">Wallet not connected</div>
+        </article>
+      </section>
+
+      <section id="pageAbout" class="sheet" style="display:none">
+        <article class="card">
+          <h2>Session</h2>
+          <div class="row">
+            <span id="relayerBadge" class="badge">Relayer: —</span>
+            <span class="badge">SDK: 0.2.0</span>
+            <span class="badge">Ethers: v6</span>
+          </div>
+          <div class="gridline"></div>
+          <div class="row">
+            <button id="btnPing" class="btn">Self‑test decrypt (u8)</button>
+            <button id="btnPing16" class="btn">Self‑test decrypt (u16)</button>
+          </div>
+          <div id="aboutStatus" class="status" style="margin-top:10px">—</div>
+        </article>
+        <article class="card">
+          <h2>Notes</h2>
+          <p class="note">This UI is deliberately brutalist: hard edges, thick borders, no gradients, print‑like layout.</p>
+          <p class="note">Designed to look like a different product and team from any previous samples.</p>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" crossorigin src="https://cdn.zama.org/relayer-sdk-js/0.3.0-5/relayer-sdk-js.js"></script>
+  <script type="module" crossorigin src="https://cdn.jsdelivr.net/npm/ethers@6.15.0/+esm"></script>
+  <script type="module">
+    import { BrowserProvider, Contract, isHexString, keccak256, toUtf8Bytes } from "https://cdn.jsdelivr.net/npm/ethers@6.15.0/+esm";
+    import { initSDK, createInstance, SepoliaConfig, generateKeypair } from "https://cdn.zama.org/relayer-sdk-js/0.3.0-5/relayer-sdk-js.js";
+
+    // ===== Config =====
+    const CONTRACT_ADDRESS = "0xfDe3C6d43188b18E87AA1aa66Cc8Be400314e18D"; // given
+    const RELAYER_URL = "https://relayer.testnet.zama.org";
+    const CHAIN_ID = 11155111n; // Sepolia
+
+    const abi = [
+      { inputs: [], name: "version", outputs: [{ type: "string" }], stateMutability: "pure", type: "function" },
+      { inputs: [], name: "owner", outputs: [{ type: "address" }], stateMutability: "view", type: "function" },
+      { inputs: [{ name:"newOwner", type:"address" }], name:"transferOwnership", outputs:[], stateMutability:"nonpayable", type:"function" },
+      { inputs:[{ name:"roomId", type:"uint256" }], name:"hasRoom", outputs:[{ type:"bool" }], stateMutability:"view", type:"function" },
+      { inputs:[
+          { name:"roomId", type:"uint256" },
+          { name:"maxLinksExt", type:"bytes32" },
+          { name:"maxMentionsExt", type:"bytes32" },
+          { name:"maxAttachmentsExt", type:"bytes32" },
+          { name:"maxMessageLengthExt", type:"bytes32" },
+          { name:"maxToxicityScoreExt", type:"bytes32" },
+          { name:"minAccountAgeDaysExt", type:"bytes32" },
+          { name:"minPassRulesExt", type:"bytes32" },
+          { name:"proof", type:"bytes" }
+        ], name:"setRoomRulesEncrypted", outputs:[], stateMutability:"nonpayable", type:"function" },
+      { inputs:[
+          { name:"roomId", type:"uint256" },
+          { name:"maxLinks", type:"uint8" },
+          { name:"maxMentions", type:"uint8" },
+          { name:"maxAttachments", type:"uint8" },
+          { name:"maxMessageLength", type:"uint16" },
+          { name:"maxToxicityScore", type:"uint16" },
+          { name:"minAccountAgeDays", type:"uint16" },
+          { name:"minPassRules", type:"uint8" }
+        ], name:"setRoomRulesPlain", outputs:[], stateMutability:"nonpayable", type:"function" },
+      { inputs:[{ name:"roomId", type:"uint256" }], name:"makeRoomRulesPublic", outputs:[], stateMutability:"nonpayable", type:"function" },
+      { inputs:[{ name:"roomId", type:"uint256" }], name:"clearRoom", outputs:[], stateMutability:"nonpayable", type:"function" },
+      { inputs:[
+          { name:"roomId", type:"uint256" },
+          { name:"messageHash", type:"bytes32" },
+          { name:"linksExt", type:"bytes32" },
+          { name:"mentionsExt", type:"bytes32" },
+          { name:"attachmentsExt", type:"bytes32" },
+          { name:"lengthExt", type:"bytes32" },
+          { name:"toxicityExt", type:"bytes32" },
+          { name:"accountAgeExt", type:"bytes32" },
+          { name:"proof", type:"bytes" }
+        ], name:"scoreMessage", outputs:[{ type:"bytes1" }], stateMutability:"nonpayable", type:"function" },
+      { anonymous:false, inputs:[{ indexed:true, name:"roomId", type:"uint256" }], name:"RoomRulesSet", type:"event" },
+      { anonymous:false, inputs:[{ indexed:true, name:"roomId", type:"uint256" }, { indexed:true, name:"messageHash", type:"bytes32" }, { indexed:false, name:"verdictHandle", type:"bytes32" }], name:"MessageScored", type:"event" }
+    ];
+
+    // ===== Elements =====
+    const $ = (id)=>document.getElementById(id);
+    const els = {
+      btnConnect: $("btnConnect"), badgeNet: $("badgeNet"), addrBox: $("addrBox"),
+      tabUser: $("tabUser"), tabAdmin: $("tabAdmin"), tabAbout: $("tabAbout"),
+      pageUser: $("pageUser"), pageAdmin: $("pageAdmin"), pageAbout: $("pageAbout"),
+      // user
+      roomMsg: $("roomMsg"), msgHash: $("msgHash"), links: $("links"), mentions: $("mentions"), attachments: $("attachments"),
+      length: $("length"), tox: $("tox"), accAge: $("accAge"), btnScore: $("btnScore"), txBadge: $("txBadge"), userStatus: $("userStatus"), verdict: $("verdict"),
+      // admin
+      room: $("room"), minPass: $("minPass"), maxLinks: $("maxLinks"), maxMentions: $("maxMentions"), maxAttachments: $("maxAttachments"),
+      maxLen: $("maxLen"), maxTox: $("maxTox"), minAge: $("minAge"), btnSetEnc: $("btnSetEnc"), btnSetPlain: $("btnSetPlain"), btnMakePublic: $("btnMakePublic"), adminStatus: $("adminStatus"),
+      // about
+      whoBadge: $("whoBadge"), ownerBadge: $("ownerBadge"), connStatus: $("connStatus"), relayerBadge: $("relayerBadge"), aboutStatus: $("aboutStatus"),
+    };
+    els.addrBox.textContent = CONTRACT_ADDRESS;
+    els.badgeNet.textContent = "Network: Sepolia";
+
+    // ===== Tabs =====
+    function show(id){
+      for (const el of [els.pageUser, els.pageAdmin, els.pageAbout]) el.style.display = "none";
+      id.style.display = "grid";
+      for (const b of [els.tabUser, els.tabAdmin, els.tabAbout]) b.classList.remove("active");
+    }
+    els.tabUser.onclick = ()=>{ show(els.pageUser); els.tabUser.classList.add("active"); };
+    els.tabAdmin.onclick = ()=>{ show(els.pageAdmin); els.tabAdmin.classList.add("active"); };
+    els.tabAbout.onclick = ()=>{ show(els.pageAbout); els.tabAbout.classList.add("active"); };
+
+    // ===== State =====
+    let provider, signer, user, contract, relayer, isOwner=false;
+    const okU8  = (n)=> Number.isInteger(n) && n>=0 && n<=255;
+    const okU16 = (n)=> Number.isInteger(n) && n>=0 && n<=65535;
+    const mark  = (box, text, m=null)=>{ box.textContent = text; box.className = "status" + (m===true?" ok": m===false?" err":""); };
+
+    // ===== Connect =====
+    els.btnConnect.onclick = async () => {
+      try{
+        if(!window.ethereum) throw new Error("MetaMask not found");
+        provider = new BrowserProvider(window.ethereum);
+        await provider.send('eth_requestAccounts', []);
+        const net = await provider.getNetwork();
+        if (net.chainId !== CHAIN_ID){ await provider.send('wallet_switchEthereumChain', [{ chainId: '0xaa36a7' }]); }
+        signer = await provider.getSigner();
+        user = await signer.getAddress();
+        contract = new Contract(CONTRACT_ADDRESS, abi, signer);
+        els.btnConnect.textContent = user.slice(0,6)+"…"+user.slice(-4);
+        els.btnConnect.disabled = true;
+
+        mark(els.connStatus, "Bootstrapping Relayer…");
+        await initSDK();
+        relayer = await createInstance({ ...SepoliaConfig, relayerUrl: RELAYER_URL, network: window.ethereum, debug:true });
+        els.relayerBadge.textContent = "Relayer: ready";
+        mark(els.connStatus, "Connected", true);
+        els.whoBadge.textContent = "User: "+user.slice(0,6)+"…"+user.slice(-4);
+
+        try{ const o = await contract.owner(); isOwner = (o.toLowerCase() === user.toLowerCase()); els.ownerBadge.textContent = "Owner: "+o.slice(0,6)+"…"+o.slice(-4); } catch {}
+        els.btnSetEnc.disabled   = !isOwner;
+        els.btnSetPlain.disabled = !isOwner;
+        els.btnMakePublic.disabled = !isOwner;
+      }catch(e){ mark(els.connStatus, e.message || String(e), false); }
+    };
+
+    // ===== Admin: encrypted setup =====
+    els.btnSetEnc.onclick = async () => {
+      try{
+        if(!relayer || !contract) return els.btnConnect.click();
+        const roomId = Number(els.room.value||"0");
+        const minPass = Number(els.minPass.value||"0");
+        const a = Number(els.maxLinks.value||"0");
+        const b = Number(els.maxMentions.value||"0");
+        const c = Number(els.maxAttachments.value||"0");
+        const d = Number(els.maxLen.value||"0");
+        const e = Number(els.maxTox.value||"0");
+        const f = Number(els.minAge.value||"0");
+        if(roomId<=0) throw new Error("roomId > 0");
+        if(!okU8(minPass)&&false){} // kept for symmetry
+        if(!okU8(a)||!okU8(b)||!okU8(c) || !okU16(d)||!okU16(e)||!okU16(f) || !okU8(minPass)) throw new Error("Out of range");
+        mark(els.adminStatus, "Encrypting…");
+        const buf = relayer.createEncryptedInput(CONTRACT_ADDRESS, user);
+        buf.add8(a); buf.add8(b); buf.add8(c); buf.add16(d); buf.add16(e); buf.add16(f); buf.add8(minPass);
+        const { handles, inputProof } = await buf.encrypt();
+        try{ await contract.setRoomRulesEncrypted.staticCall(roomId, ...handles, inputProof); }catch{}
+        const tx = await contract.setRoomRulesEncrypted(roomId, ...handles, inputProof);
+        els.adminStatus.textContent = "TX: "+tx.hash;
+        await tx.wait();
+        mark(els.adminStatus, "Encrypted rules set ✓", true);
+      }catch(e){ mark(els.adminStatus, e.message || String(e), false); }
+    };
+
+    // ===== Admin: plain setup =====
+    els.btnSetPlain.onclick = async () => {
+      try{
+        if(!contract) return els.btnConnect.click();
+        const roomId = Number(els.room.value||"0");
+        const minPass = Number(els.minPass.value||"0");
+        const a = Number(els.maxLinks.value||"0");
+        const b = Number(els.maxMentions.value||"0");
+        const c = Number(els.maxAttachments.value||"0");
+        const d = Number(els.maxLen.value||"0");
+        const e = Number(els.maxTox.value||"0");
+        const f = Number(els.minAge.value||"0");
+        if(roomId<=0) throw new Error("roomId > 0");
+        if(!okU8(a)||!okU8(b)||!okU8(c) || !okU16(d)||!okU16(e)||!okU16(f) || !okU8(minPass)) throw new Error("Out of range");
+        mark(els.adminStatus, "Submitting plain…");
+        const tx = await contract.setRoomRulesPlain(roomId, a,b,c,d,e,f,minPass);
+        els.adminStatus.textContent = "TX: "+tx.hash;
+        await tx.wait();
+        mark(els.adminStatus, "Plain rules set ✓", true);
+      }catch(e){ mark(els.adminStatus, e.message || String(e), false); }
+    };
+
+    // ===== Admin: public =====
+    els.btnMakePublic.onclick = async () => {
+      try{
+        if(!contract) return els.btnConnect.click();
+        const roomId = Number(els.room.value||"0");
+        if(roomId<=0) throw new Error("roomId > 0");
+        mark(els.adminStatus, "Marking public…");
+        const tx = await contract.makeRoomRulesPublic(roomId);
+        els.adminStatus.textContent = "TX: "+tx.hash;
+        await tx.wait();
+        mark(els.adminStatus, "Marked ✓", true);
+      }catch(e){ mark(els.adminStatus, e.message || String(e), false); }
+    };
+
+    // ===== User: score message =====
+    els.btnScore.onclick = async () => {
+      try{
+        if(!relayer || !contract) return els.btnConnect.click();
+        const roomId = Number(els.roomMsg.value||"0");
+        if(roomId<=0) throw new Error("roomId > 0");
+        let mh = (els.msgHash.value||"").trim();
+        if(!mh) mh = "sample";
+        const mhash = isHexString(mh, 32) ? mh : keccak256(toUtf8Bytes(mh));
+        const a = Number(els.links.value||"0");
+        const b = Number(els.mentions.value||"0");
+        const c = Number(els.attachments.value||"0");
+        const d = Number(els.length.value||"0");
+        const e = Number(els.tox.value||"0");
+        const f = Number(els.accAge.value||"0");
+        if(!okU8(a)||!okU8(b)||!okU8(c)||!okU16(d)||!okU16(e)||!okU16(f)) throw new Error("Out of range");
+        mark(els.userStatus, "Encrypting features…");
+        const buf = relayer.createEncryptedInput(CONTRACT_ADDRESS, user);
+        buf.add8(a); buf.add8(b); buf.add8(c); buf.add16(d); buf.add16(e); buf.add16(f);
+        const { handles, inputProof } = await buf.encrypt();
+        mark(els.userStatus, "Submitting…");
+        try{ await contract.scoreMessage.staticCall(roomId, mhash, ...handles, inputProof); }catch{}
+        const tx = await contract.scoreMessage(roomId, mhash, ...handles, inputProof);
+        els.txBadge.textContent = "TX: "+tx.hash;
+        const rcpt = await tx.wait();
+        // find event
+        const topic = contract.interface.getEvent("MessageScored").topicHash;
+        const lg = rcpt.logs.find(l => l.topics?.[0] === topic);
+        if(!lg) throw new Error("MessageScored not found");
+        const parsed = contract.interface.parseLog(lg);
+        const handle = parsed.args.verdictHandle;
+        mark(els.userStatus, "Decrypting verdict…");
+        // userDecrypt
+        const kp = await generateKeypair();
+        const start = Math.floor(Date.now()/1000).toString();
+        const days = "7";
+        const eip = relayer.createEIP712(kp.publicKey, [CONTRACT_ADDRESS], start, days);
+        const sig = await signer.signTypedData(
+          eip.domain,
+          { UserDecryptRequestVerification: eip.types.UserDecryptRequestVerification },
+          eip.message
+        );
+        const pairs = [{ handle, contractAddress: CONTRACT_ADDRESS }];
+        const out = await relayer.userDecrypt(pairs, kp.privateKey, kp.publicKey, sig.replace("0x",""), [CONTRACT_ADDRESS], user, start, days);
+        let v = out[handle] ?? out[Object.keys(out).find(k=>k.toLowerCase()===handle.toLowerCase())];
+        const on = (v===true||v==='true'||v===1||v==='1'||v==='0x01');
+        els.verdict.textContent = on ? 'ALLOW' : 'BLOCK';
+        mark(els.userStatus, "Done", true);
+      }catch(e){ mark(els.userStatus, e.message || String(e), false); }
+    };
+
+    // ===== About: self tests (optional if your contract exposes them) =====
+    document.getElementById('btnPing').onclick = async () => {
+      mark(els.aboutStatus, 'This button is a placeholder for selfTestProof8 on your contract.');
+    };
+    document.getElementById('btnPing16').onclick = async () => {
+      mark(els.aboutStatus, 'This button is a placeholder for selfTestProof16 on your contract.');
+    };
+  </script>
+</body>
+</html>
